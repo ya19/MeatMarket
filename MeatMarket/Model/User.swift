@@ -83,30 +83,18 @@ class User: CustomStringConvertible{
     }
     
     //MARK: Add/Remove myRecipes
-    func addToMyRecipes(recipe:Recipe, view:UIView){
-        for rec in self.myRecipes{
-            if rec.name != recipe.name {
-                self.myRecipes.append(recipe)
-            }
-            HelperFuncs.showToast(message: "Name recipe exist, Choose another name", view: view)
+    func addToMyRecipes(recipe: Recipe, view: UIView) {
+        let nameExists = myRecipes.contains { $0.name.lowercased() == recipe.name.lowercased() }
+        if nameExists {
+            HelperFuncs.showToast(message: "Recipe name already exists. Choose another name.", view: view)
+        } else {
+            myRecipes.append(recipe)
         }
-        
     }
-    func removeFromMyRecipes(recipeId:String, vc:UIViewController){
-        if self.myRecipes == []{
-            HelperFuncs.showToast(message: "You dont have recipes to delete", view: vc.view)
-        }
-        var remember = -1
-        for i in 0 ..< self.myRecipes.count {
-            if self.myRecipes[i].id == recipeId{
-                remember = i
-            }
-        }
-        if remember != -1{
-            self.myRecipes.remove(at: remember)
 
-        }
-
+    func removeFromMyRecipes(recipeId: String, vc: UIViewController) {
+        guard let index = myRecipes.firstIndex(where: { $0.id == recipeId }) else { return }
+        myRecipes.remove(at: index)
     }
     
     //MARK: Set Recipe/ImageUrl

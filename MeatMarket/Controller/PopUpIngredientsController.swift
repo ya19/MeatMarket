@@ -7,99 +7,86 @@
 //
 
 import UIKit
-import Prestyler
 
-//MARK: Protocols
-protocol MovePopupsDataToCreateRecipe: class {
+// MARK: - Protocol
+protocol MovePopupsDataToCreateRecipe: AnyObject {
     func getIngredients(ingredients: [String])
     func getInstructions(instructions: [String])
 }
 
-//MARK: Class
+// MARK: - Class
 class PopUpIngredientsController: UIViewController, UITableViewDelegate, UITableViewDataSource {
 
-    //MARK: Outlets
+    // MARK: - Outlets
     @IBOutlet weak var ingredientsTV: UITableView!
     @IBOutlet weak var ingredientsTF: UITextField!
-    
-    //MARK:
-    var userIngredient =  ""
-    var userIngredients:[String] = []
-    weak var delegate:MovePopupsDataToCreateRecipe?
-    
-    //MARK: LifeSycle
+
+    // MARK: - Properties
+    var userIngredients: [String] = []
+    weak var delegate: MovePopupsDataToCreateRecipe?
+
+    private let accentColor = UIColor.appAccent
+
+    // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
-        
         ingredientsTV.delegate = self
         ingredientsTV.dataSource = self
-        ingredientsTV.setNoDataMassege(EnterMassege: "Add Ingredients...")
+        ingredientsTV.setNoDataMassege(EnterMassege: "Add ingredients…")
         ingredientsTF.becomeFirstResponder()
-//        ingredientsTF.backgroundColor == UIColor(hex: <#T##String#>)
         textFieldSetup()
-        
-        self.hideKeyboardWhenTappedAround()
-        
-//        print(userIngredients, "usetIngredients from popVC call from self.ViewDidLoad()")
-
+        hideKeyboardWhenTappedAround()
     }
 
-    
-    //MARK: Actions
+    // MARK: - Actions
     @IBAction func addIngredientTapped(_ sender: UIButton) {
-        if ingredientsTF.text?.count != 0{
-            userIngredient = ingredientsTF.text!
-            userIngredients.append(userIngredient)
-            
-            delegate?.getIngredients(ingredients: userIngredients)
-
-            ingredientsTF.text = ""
-            ingredientsTF.becomeFirstResponder()
-        }else{
-            HelperFuncs.showToast(message: "Please enter Ingredient", view: self.view)
+        guard let text = ingredientsTF.text, !text.isEmpty else {
+            HelperFuncs.showToast(message: "Please enter an ingredient", view: view)
+            return
         }
+        userIngredients.append(text)
+        delegate?.getIngredients(ingredients: userIngredients)
+        ingredientsTF.text = ""
+        ingredientsTF.becomeFirstResponder()
         ingredientsTV.reloadData()
-//        print(userIngredients)
     }
 
-    
-    //MARK: TableView
+    // MARK: - TableView
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return userIngredients.count
+        userIngredients.count
     }
-    
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        //Colors difineRules
-        Prestyler.defineRule("customOrange", "#CF5C36")
-        //Text setup
-        let dotStr = "•"
-        let ingredientsStr = "\(userIngredients[indexPath.row])"
-        //PreStyled Text setup
-        let finalText = "\(dotStr) \(ingredientsStr)".prefilter(text: dotStr, by: "customOrange")
-        //Cell setup
         let cell = tableView.dequeueReusableCell(withIdentifier: "createIngredientsCellID") as! CreateRecipeIngredientsTableViewCell
         cell.backgroundColor = .clear
-        cell.labelCell.textColor = .darkGray
-        cell.labelCell.attributedText = finalText.prestyled()
-        
+        cell.labelCell.attributedText = makeIngredientText(userIngredients[indexPath.row])
         ingredientsTV.removeNoDataMassege()
-        ingredientsTV.setNoDataMassege(EnterMassege: "To Remove Ingredient Swipe Left")
-        
+        ingredientsTV.setNoDataMassege(EnterMassege: "Swipe left to remove")
         return cell
     }
-    
-    // delete in swipe
-     func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
-        if editingStyle == .delete {
-            userIngredients.remove(at: indexPath.row)
-            tableView.deleteRows(at: [indexPath], with: .fade)
-        }
+
+    func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
+        guard editingStyle == .delete else { return }
+        userIngredients.remove(at: indexPath.row)
+        delegate?.getIngredients(ingredients: userIngredients)
+        tableView.deleteRows(at: [indexPath], with: .automatic)
     }
-    
-    //MARK: TextField Setup
-    fileprivate func textFieldSetup() {
-        ingredientsTF.backgroundColor = .white
+
+    // MARK: - Helpers
+    private func makeIngredientText(_ text: String) -> NSAttributedString {
+        let result = NSMutableAttributedString(
+            string: "• ",
+            attributes: [.foregroundColor: accentColor, .font: UIFont.systemFont(ofSize: 15, weight: .semibold)])
+        result.append(NSAttributedString(
+            string: text,
+            attributes: [.foregroundColor: UIColor.appLabel]))
+        return result
+    }
+
+    private func textFieldSetup() {
         ingredientsTF.borderStyle = .roundedRect
-        ingredientsTF.attributedPlaceholder = NSAttributedString(string: "Enter ingredient for your recipe...", attributes: [NSAttributedString.Key.foregroundColor : UIColor.darkGray])
+        ingredientsTF.attributedPlaceholder = NSAttributedString(
+            string: "Enter ingredient…",
+            attributes: [.foregroundColor: UIColor.placeholderText])
     }
 }

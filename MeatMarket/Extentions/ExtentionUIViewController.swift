@@ -9,39 +9,42 @@
 import UIKit
 
 extension UIViewController {
-    
-    //MARK: Hide keyboard when tapped on the View
+
     func hideKeyboardWhenTappedAround() {
-        let tap: UITapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(UIViewController.dismissKeyboard))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(UIViewController.dismissKeyboard))
         tap.cancelsTouchesInView = false
         view.addGestureRecognizer(tap)
     }
-    
-    //MARK: Dismiss Keyboard
+
     @objc func dismissKeyboard() {
         view.endEditing(true)
     }
-    
-    //MARK: Observer on keybord, if its came out the view push up with him
+
+    // Register keyboard show/hide observers. Call removeKeyboardObservers() in deinit or viewWillDisappear.
     func observeKeybordForPushUpTheView() {
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
     }
-    
-    //MARK: Keyboard show/hide
+
+    func removeKeyboardObservers() {
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
     @objc func keyboardWillShow(notification: NSNotification) {
-        if let keyboardSize = (notification.userInfo?[UIResponder.keyboardFrameBeginUserInfoKey] as? NSValue)?.cgRectValue {
-            if self.view.frame.origin.y == 0 {
-                print(keyboardSize.size.height)
-                self.view.frame.origin.y -= keyboardSize.size.height / 2
-            }
+        guard let keyboardFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+              view.frame.origin.y == 0 else { return }
+        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        UIView.animate(withDuration: duration) {
+            self.view.frame.origin.y -= keyboardFrame.height / 3
         }
     }
-    
+
     @objc func keyboardWillHide(notification: NSNotification) {
-        if self.view.frame.origin.y != 0 {
+        guard view.frame.origin.y != 0 else { return }
+        let duration = notification.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
+        UIView.animate(withDuration: duration) {
             self.view.frame.origin.y = 0
         }
     }
-    
 }

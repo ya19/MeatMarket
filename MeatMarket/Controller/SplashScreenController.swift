@@ -1,5 +1,5 @@
 //
-//  File.swift
+//  SplashScreenController.swift
 //  MeatMarket
 //
 //  Created by YardenSwisa on 09/10/2019.
@@ -13,287 +13,212 @@ import Firebase
 import SDWebImage
 
 class SplashScreenController: UIViewController {
-    //MARK: Outlets
+
+    // MARK: - Outlets
     @IBOutlet weak var splashScreenImageGIF: UIImageView!
-    
-    //MARK: Properties
-    var serverMeatCutsCount:Int = 0
-    var allMeatCuts:[MeatCut] = []
-    var allRecipesURL:[String:URL] = [:]
-    var allRecipesSize = 0
-    var allRecipes:[Recipe] = []
-    var splashScreenGif = "https://firebasestorage.googleapis.com/v0/b/meat-markett.appspot.com/o/images%2Fgif%2FcowSplashScreen.gif?alt=media&token=9a3c2258-b1b3-4f8f-92f4-5aca1ad8e716"
-    var readCredits = false
-    var credits:[String:String] = [:]
-    var currentRecipesCount = 0
-    var serverRecipesCount = 0
-    var currentAllMeatCuts:[String:MeatCut] = [:]
-    var once = true
-    var startTimerOnce = true
-    var myRecipes:[String:[Recipe]] = [:]
-//    var userRecipes:[String:[Recipe]] = [:]
-    
-    //MARK: Lifecycle View
+
+    // MARK: - Properties
+    private var serverMeatCutsCount = 0
+    private var allMeatCuts: [MeatCut] = []
+    private var allRecipesURL: [String: URL] = [:]
+    private var allRecipesSize = 0
+    private var serverRecipesCount = 0
+    private var currentAllMeatCuts: [String: MeatCut] = [:]
+    private var myRecipes: [String: [Recipe]] = [:]
+    private var credits: [String: String] = [:]
+    private var readCredits = false
+    private var once = true
+    private var startTimerOnce = true
+
+    // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
-        
     }
-    
+
     override func viewWillAppear(_ animated: Bool) {
-
+        super.viewWillAppear(animated)
+        loadSplashGIF()
         readRealTimeDatabase()
-        splashScreenImageGIF.sd_setImage(with: URL(string: splashScreenGif))
     }
-    
-    override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
-        if let navigationVC = segue.destination as? NavigationController{
-            guard let dictionary = sender as? [String:Any] else {return}
-            MyData.shared.allMeatCuts = dictionary["meatCuts"] as! [MeatCut]
-//            navigationVC.allMeatCuts = dictionary["meatCuts"] as? [MeatCut]
-//            navigationVC.allRecipesURL = dictionary["allRecipesURL"] as? [String:URL]
-            navigationVC.credits = dictionary["credits"] as? [String:String]
-            print("SplashScreen finish, loading NavigationVC")
-        }
-        
-        if let loginVC = segue.destination as? LoginController{
-            guard let dictionary = sender as? [String:Any] else {return}
-            MyData.shared.allMeatCuts = dictionary["meatCuts"] as! [MeatCut]
 
-//            loginVC.allMeatCuts = dictionary["meatCuts"] as? [MeatCut]
-            loginVC.allRecipesURL = dictionary["allRecipesURL"] as? [String:URL]
-            loginVC.credits = dictionary["credits"] as? [String:String]
-            
-            print("SplashScreen finish, loading LoginVC")
+    override func prepare(for segue: UIStoryboardSegue, sender: Any?) {
+        guard let dictionary = sender as? [String: Any] else { return }
+        let meatCuts = dictionary["meatCuts"] as! [MeatCut]
+        let creditsDict = dictionary["credits"] as? [String: String]
+
+        if let navigationVC = segue.destination as? NavigationController {
+            MyData.shared.allMeatCuts = meatCuts
+            navigationVC.credits = creditsDict
+        } else if let loginVC = segue.destination as? LoginController {
+            MyData.shared.allMeatCuts = meatCuts
+            loginVC.allRecipesURL = dictionary["allRecipesURL"] as? [String: URL]
+            loginVC.credits = creditsDict
         }
     }
-    
-    
-    // MARK: RealTimeDataBase
-    func readRealTimeDatabase(){
-        print("readRealTimeDatabase")
-        
+
+    // MARK: - Splash GIF
+    private func loadSplashGIF() {
+        Storage.storage().reference().child("images/gif/cowSplashScreen.gif").downloadURL { [weak self] url, _ in
+            guard let url else { return }
+            DispatchQueue.main.async {
+                self?.splashScreenImageGIF.sd_setImage(with: url)
+            }
+        }
+    }
+
+    // MARK: - Load Data
+    private func readRealTimeDatabase() {
         readCredits = false
         credits = [:]
+
         let storageRecipesRef = Storage.storage().reference().child("images/recipesImages/")
-        let databaseRef = Database.database().reference()
-        let meatCutsRef = databaseRef.child("MeatCuts")
-        let recipeRef = databaseRef.child("Recipes")
-        let ratingRef = databaseRef.child("UsersRate")
-        let allRecipesRef = databaseRef.child("AllRecipes")
-        //        let myRecipesRef = databaseRef.child("MyRecipes")
-        
-        meatCutsRef.observeSingleEvent(of: .value, with: { (meatCutsData) in
-            let meatCuts = meatCutsData.value as! [String:Any]
-            //            print(meatCuts,"<-------meatcutsData")
+        let db = Database.database().reference()
+
+        db.child("Credits").child("RecipesCredits").observeSingleEvent(of: .value) { [weak self] data in
+            guard let self, let dict = data.value as? [String: String] else { return }
+            self.credits = dict
+            self.readCredits = true
+        }
+
+        db.child("MeatCuts").observeSingleEvent(of: .value) { [weak self] meatCutsData in
+            guard let self, let meatCuts = meatCutsData.value as? [String: Any] else { return }
             self.allMeatCuts = []
-            self.serverMeatCutsCount = meatCuts.keys.count
-            
-            for meatCutID in meatCuts.keys{
-                
+            self.serverMeatCutsCount = meatCuts.count
+
+            for meatCutID in meatCuts.keys {
                 self.myRecipes[meatCutID] = []
-                
-                recipeRef.child(meatCutID).observeSingleEvent(of: .value) { (recipesData) in
-                    
-                    let recipesData = recipesData.value as! [String:Any?]
-                    self.serverRecipesCount += recipesData.keys.count
-                    //                    print(self.serverRecipesCount,"live server recipes count grows")
-                    for recipeId in recipesData.keys{
-                        ratingRef.child(recipeId).observeSingleEvent(of: .value, with: { (ratingsData) in
-                            var ratingsAvg = 0.0
-                            ratingsAvg = HelperFuncs.calculateRecipeRating(ratingsData: ratingsData)
-                            
-                            if self.once{
-                                //create and add the recipe to myRecipes(contain all the recipes from the server with rating)
-                                allRecipesRef.child(recipeId).observeSingleEvent(of: .value) { (DataSnapshot) in
-                                    let data = DataSnapshot.value as! [String:Any]
-                                    
-                                    let recipe = Recipe(
-                                        id: data["id"] as! String,
-                                        name: data["name"] as! String,
-                                        imageName: data["image"] as! String,
-                                        image: nil,
-                                        ingredients: data["ingredients"] as! [String],
-                                        instructions: data["instructions"] as! [String],
-                                        level: Levels(rawValue: data["level"] as! Int)!,
-                                        time: data["time"] as! String,
-                                        rating: ratingsAvg,
-                                        creator: data["creator"] as? String ?? nil,
-                                        meatcutID: data["meatcutID"] as! String,
-                                        meatcutName: data["meatcutName"] as? String ?? "none")
-                                    self.myRecipes[meatCutID]!.append(recipe)
-                                    self.allRecipesSize += 1
-//                                    print(recipe.meatcutName ?? "\(recipe.id) no have meatcutName")
-                                    storageRecipesRef.child("\(recipe.id).jpeg").downloadURL {(URL, error) in
-                                        if error != nil{
-                                            print(error!.localizedDescription)
-                                        }
-                                        self.allRecipesURL[recipe.id] = URL
-                                    }
-                                    
-                                } //observe data
+
+                db.child("Recipes").child(meatCutID).observeSingleEvent(of: .value) { [weak self] recipesData in
+                    guard let self, let recipeKeys = recipesData.value as? [String: Any] else { return }
+                    self.serverRecipesCount += recipeKeys.count
+
+                    for recipeId in recipeKeys.keys {
+                        db.child("UsersRate").child(recipeId).observeSingleEvent(of: .value) { ratingsData in
+                            let ratingsAvg = HelperFuncs.calculateRecipeRating(ratingsData: ratingsData)
+
+                            db.child("AllRecipes").child(recipeId).observeSingleEvent(of: .value) { [weak self] snapshot in
+                                guard let self, let data = snapshot.value as? [String: Any] else { return }
+                                let recipe = Recipe(
+                                    id: data["id"] as? String ?? recipeId,
+                                    name: data["name"] as? String ?? "",
+                                    imageName: data["image"] as? String ?? "",
+                                    image: nil,
+                                    ingredients: data["ingredients"] as? [String] ?? [],
+                                    instructions: data["instructions"] as? [String] ?? [],
+                                    level: Levels(rawValue: data["level"] as? Int ?? 0) ?? .EASY,
+                                    time: data["time"] as? String ?? "0",
+                                    rating: ratingsAvg,
+                                    creator: data["creator"] as? String,
+                                    meatcutID: data["meatcutID"] as? String ?? "",
+                                    meatcutName: data["meatcutName"] as? String ?? "")
+                                self.myRecipes[meatCutID]?.append(recipe)
+                                self.allRecipesSize += 1
+
+                                storageRecipesRef.child("\(recipe.id).jpeg").downloadURL { [weak self] url, _ in
+                                    self?.allRecipesURL[recipe.id] = url
+                                }
                             }
-                        })
+                        }
                     }
-                    
-                    
-                    
-                    
-                    let cut = meatCuts[meatCutID] as! [String:Any?]
-                    let meatCut = MeatCut(
-                        id: cut["id"] as! String,
-                        name: cut["name"] as! String,
-                        image: nil,
-                        recipes: nil )
-                    
-                    self.currentAllMeatCuts[meatCutID] = meatCut
-                    //                    print(self.currentAllMeatCuts.keys.count,"live count of currentAllMeatCuts")
-                    //                    print(self.myRecipes,"curr .. ..entAllMeatCuts.count in recipes observer")
-                    
-                    if self.startTimerOnce{
+
+                    if let cut = meatCuts[meatCutID] as? [String: Any] {
+                        let meatCut = MeatCut(
+                            id: cut["id"] as? String ?? meatCutID,
+                            name: cut["name"] as? String ?? "",
+                            image: nil,
+                            recipes: nil)
+                        self.currentAllMeatCuts[meatCutID] = meatCut
+                    }
+
+                    if self.startTimerOnce {
                         self.startTimerOnce = false
                         Timer.scheduledTimer(
                             timeInterval: 0.1,
                             target: self,
                             selector: #selector(self.checkRecipesCount(_:)),
                             userInfo: nil,
-                            repeats: true )
+                            repeats: true)
                     }
-                }
-                
-                //                print(self.currentAllMeatCuts.keys.count,"currentAllMeatCuts.count in meatCuts observer")
-                
-            }
-            
-            //            print(self.currentAllMeatCuts.count,"currentAllMeatCuts.count above timer")
-            
-            //            MARK: Timer
-            
-            //MARK: Credits
-            databaseRef.child("Credits").child("RecipesCredits").observeSingleEvent(of: .value) { (creditsData) in
-                guard let creditsDictionary = creditsData.value as? [String:String] else {return}
-                self.credits = creditsDictionary
-                self.readCredits = true
-            }
-            
-        })
-        
-        
-    }// realTimeDatabase
-    
-    @objc func checkRecipesCount(_ timer:Timer){
-        print("splashScreen checkRecipesCount")
-        //        print("checkRecipesCount before if allRecipes:\(self.allRecipesSize)  serverRecipes:\(self.serverRecipesCount)")
-        let meatCutsStorageRef = Storage.storage().reference().child("images/png/")
-        if self.allRecipesSize  == self.serverRecipesCount{
-            //            print("checkRecipesCount passed if allRecipes:\(self.allRecipesSize)  serverRecipes:\(self.serverRecipesCount)")
-            timer.invalidate()
-            //            print("\(currentAllMeatCuts.keys) currentAllMeatCuts.keys")
-            for meatCutId in self.currentAllMeatCuts.keys{
-                let meatCut = self.currentAllMeatCuts[meatCutId]
-                meatCutsStorageRef.child("\(meatCut!.name).png").downloadURL { (url, error) in
-                    if let error = error {
-                        print("----Error Get images from Storage----", error.localizedDescription)
-                        return
-                    }
-                    
-                    let meatCut = MeatCut(
-                        id: meatCut!.id,
-                        name: meatCut!.name,
-                        image: url!,
-                        recipes: self.myRecipes[meatCutId]! ) //self.myRecipes[meatCutId]!
-                    self.allMeatCuts.append(meatCut)
-                    
-                }
-                
-            }
-//            print(self.allMeatCuts.count,"<------ allMeatCuts.count")
-            Timer.scheduledTimer(
-                timeInterval: 0.3,
-                target: self,
-                selector: #selector(self.loadDataEvery(_:)),
-                userInfo: nil,
-                repeats: true )
-        }
-    }
-    
-    //MARK: @Objc funcs
-    @objc func loadDataEvery(_ timer:Timer){
-        print("splashScreen loadDataEvery")
-        //        print("\(self.serverMeatCutsCount) == \(self.allMeatCuts.count) loadDataEvery first if")
-        if self.serverMeatCutsCount == self.allMeatCuts.count{ //MARK:TODO: sometime stuck here, 10 == 0 loadDataEvery first if
-            //            print("\(self.allRecipesSize) == \(self.allRecipesURL.count) loadDataEvery second if")
-            if self.allRecipesSize == self.allRecipesURL.count {
-                if self.readCredits == true{
-                    var meatCuts:[MeatCut] = []
-                    
-                    for meatCut in self.allMeatCuts{
-                        var myMeatCut = meatCut
-                        
-                        myMeatCut.recipes = []
-                        
-                        for recipe in meatCut.recipes!{
-                            var myRecipe = recipe
-                            
-                            myRecipe.image = allRecipesURL[recipe.id]
-                            myMeatCut.recipes!.append(myRecipe)
-                        }
-                        
-                        meatCuts.append(myMeatCut)
-                    }
-                    
-                    checkUserStateLogin(meatCuts: meatCuts)
-                    timer.invalidate()
                 }
             }
         }
     }
-    
-    
-    
-    //MARK: CheckUserStateLogin
-    func checkUserStateLogin(meatCuts: [MeatCut]){
-        print("splashScreen checkUserStateLogin")
-        self.liveRating()
 
+    // MARK: - Polling
+
+    @objc private func checkRecipesCount(_ timer: Timer) {
+        guard allRecipesSize == serverRecipesCount else { return }
+        timer.invalidate()
+        let meatCutsStorageRef = Storage.storage().reference().child("images/png/")
+        for (meatCutId, meatCut) in currentAllMeatCuts {
+            meatCutsStorageRef.child("\(meatCut.name).png").downloadURL { [weak self] url, error in
+                guard let self, let url, error == nil else { return }
+                let fullCut = MeatCut(
+                    id: meatCut.id,
+                    name: meatCut.name,
+                    image: url,
+                    recipes: self.myRecipes[meatCutId] ?? [])
+                self.allMeatCuts.append(fullCut)
+            }
+        }
+        Timer.scheduledTimer(
+            timeInterval: 0.3,
+            target: self,
+            selector: #selector(self.loadDataEvery(_:)),
+            userInfo: nil,
+            repeats: true)
+    }
+
+    @objc private func loadDataEvery(_ timer: Timer) {
+        guard serverMeatCutsCount == allMeatCuts.count,
+              allRecipesSize == allRecipesURL.count,
+              readCredits else { return }
+        timer.invalidate()
+
+        let meatCuts: [MeatCut] = allMeatCuts.map { cut in
+            let recipes = (cut.recipes ?? []).map { recipe -> Recipe in
+                var r = recipe
+                r.image = allRecipesURL[recipe.id]
+                return r
+            }
+            return MeatCut(id: cut.id, name: cut.name, image: cut.image, recipes: recipes)
+        }
+        checkUserStateLogin(meatCuts: meatCuts)
+    }
+
+    // MARK: - Auth State
+
+    private func checkUserStateLogin(meatCuts: [MeatCut]) {
+        liveRating()
+        once = false
+        let dic: [String: Any] = [
+            "meatCuts": meatCuts,
+            "allRecipesURL": allRecipesURL,
+            "credits": credits
+        ]
         if Auth.auth().currentUser != nil {
-//            guard let userID = CurrentUser.shared.user?.id else { return  }
-            self.once = false
             CurrentUser.shared.configure(
                 userId: Auth.auth().currentUser!.uid,
                 segueId: "splashScreenToNavigation",
                 meatCuts: meatCuts,
-                allRecipesURL: allRecipesURL, // test
+                allRecipesURL: allRecipesURL,
                 vc: self,
                 credits: credits)
-        }else{
-            self.once = false
-            let dic:[String:Any] = [
-                "meatCuts": meatCuts,
-                "allRecipesURL": allRecipesURL,// test
-                "credits": credits ]
-            self.performSegue(withIdentifier: "splashScreenToLogin", sender: dic)
+        } else {
+            performSegue(withIdentifier: "splashScreenToLogin", sender: dic)
         }
     }
 
-        //MARK: Live Rating
-        func liveRating(){
-            print("MainScreen liveRating func")
-    //        if globalOnce{
-    //            globalOnce = false
-                let dataRef = Database.database().reference()
-                
-                for i in 0..<MyData.shared.allMeatCuts.count{
-                    for x in 0..<MyData.shared.allMeatCuts[i].recipes!.count{
-                        let recipe = MyData.shared.allMeatCuts[i].recipes![x]
-                        dataRef.child("UsersRate").child(recipe.id).observe(.value) { (ratingsData) in
-                            var ratingsAvg = 0.0
-                            ratingsAvg = HelperFuncs.calculateRecipeRating(ratingsData: ratingsData)
-
-                            MyData.shared.allMeatCuts[i].recipes![x].rating = ratingsAvg
-                        } //observer
-                    }// for recipe
-                }// for meatcut
-    //        }
+    private func liveRating() {
+        let dataRef = Database.database().reference()
+        for i in 0..<MyData.shared.allMeatCuts.count {
+            for x in 0..<(MyData.shared.allMeatCuts[i].recipes?.count ?? 0) {
+                let recipe = MyData.shared.allMeatCuts[i].recipes![x]
+                dataRef.child("UsersRate").child(recipe.id).observe(.value) { ratingsData in
+                    MyData.shared.allMeatCuts[i].recipes![x].rating =
+                        HelperFuncs.calculateRecipeRating(ratingsData: ratingsData)
+                }
+            }
         }
-        
+    }
 }

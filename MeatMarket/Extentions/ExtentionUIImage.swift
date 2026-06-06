@@ -26,16 +26,16 @@ extension UIImage {
     var breadthRect:CGRect{
         return CGRect(origin: .zero, size: breadthSize)
     }
-    var circleMasked:UIImage? {
-        UIGraphicsBeginImageContextWithOptions(breadthSize, false, scale)
-        defer { UIGraphicsEndImageContext() }
-        
-        guard let cgImage = cgImage?.cropping(to: CGRect(origin: CGPoint(x: isLandscape ? floor((size.width - size.height) / 2) : 0, y: isPortrait  ? floor((size.height - size.width) / 2) : 0), size: breadthSize)) else { return nil }
-        
-        UIBezierPath(ovalIn: breadthRect).addClip()
-        UIImage(cgImage: cgImage, scale: 1, orientation: imageOrientation).draw(in: breadthRect)
-        
-        return UIGraphicsGetImageFromCurrentImageContext()
+    var circleMasked: UIImage? {
+        let origin = CGPoint(
+            x: isLandscape ? floor((size.width - size.height) / 2) : 0,
+            y: isPortrait  ? floor((size.height - size.width) / 2) : 0)
+        guard let cgImage = cgImage?.cropping(to: CGRect(origin: origin, size: breadthSize)) else { return nil }
+        let renderer = UIGraphicsImageRenderer(size: breadthSize)
+        return renderer.image { _ in
+            UIBezierPath(ovalIn: breadthRect).addClip()
+            UIImage(cgImage: cgImage, scale: 1, orientation: imageOrientation).draw(in: breadthRect)
+        }
     }
     
 }

@@ -7,104 +7,79 @@
 //
 
 import UIKit
-import Prestyler
 
-
-//MARK: Class
 class PopUpInstructionsController: UIViewController, UITableViewDelegate, UITableViewDataSource {
-    
-    //MARK: Outlets
+
+    // MARK: - Outlets
     @IBOutlet weak var instructionTF: UITextField!
     @IBOutlet weak var instructionsTV: UITableView!
-    
-    //MARK: Properties
-    var userInstruction =  ""
-    var userInstructions:[String] = []
+
+    // MARK: - Properties
+    var userInstructions: [String] = []
     weak var delegateUserInstruction: MovePopupsDataToCreateRecipe?
-    
-    
-    //MARK: LifeSycle
+
+    private let accentColor = UIColor.appAccent
+
+    // MARK: - Lifecycle
     override func viewDidLoad() {
         super.viewDidLoad()
-        
         instructionsTV.delegate = self
         instructionsTV.dataSource = self
-        
-        instructionsTV.setNoDataMassege(EnterMassege: "Add Instruction...")
-
+        instructionsTV.setNoDataMassege(EnterMassege: "Add instructions…")
         instructionTF.becomeFirstResponder()
-//        instructionTF.backgroundColor = UIColor(hex: "#FFCDB2")
         textFieldSetup()
-   
-        self.hideKeyboardWhenTappedAround()
-        
-//        print(testInstructions,"test instructions")
-                
+        hideKeyboardWhenTappedAround()
     }
-    
-    //MARK: Actions
+
+    // MARK: - Actions
     @IBAction func addInstructionTapped(_ sender: UIButton) {
-        if instructionTF.text?.count != 0{
-            userInstruction = instructionTF.text!
-            userInstructions.append(userInstruction)
-            
-            delegateUserInstruction?.getInstructions(instructions: userInstructions)
-            
-//            print(userInstructions)
-            instructionTF.text = ""
-            instructionTF.becomeFirstResponder()
-        }else{
-            HelperFuncs.showToast(message: "Please enter Instraction", view: self.view)
+        guard let text = instructionTF.text, !text.isEmpty else {
+            HelperFuncs.showToast(message: "Please enter an instruction", view: view)
+            return
         }
+        userInstructions.append(text)
+        delegateUserInstruction?.getInstructions(instructions: userInstructions)
+        instructionTF.text = ""
+        instructionTF.becomeFirstResponder()
         instructionsTV.reloadData()
-//        print(userInstructions)
     }
-    
-    
-    //MARK: TableView
+
+    // MARK: - TableView
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return userInstructions.count
+        userInstructions.count
     }
-    
+
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-//        Colors difineRules
-        Prestyler.defineRule("customOrange", "#CF5C36")
-//        Text setup
-        var arrayCount:[Int] = []
-        for index in 0...userInstructions.count{
-            arrayCount.append(index)
-        }
-        let preNum = "\(arrayCount[indexPath.row + 1]).".prefilter(type: .numbers, by: "customOrange").prefilter(text: ".", by: "customOrange")
-        let instructionsStr = "\(userInstructions[indexPath.row])"
-//        PreStyled Text setup
-        let finalText = "\(preNum) \(instructionsStr)"
-//        Cell setup
         let cell = tableView.dequeueReusableCell(withIdentifier: "createInstructionsCellID") as! CreateRecipeInstrcuctionTableViewCell
         cell.backgroundColor = .clear
-        cell.instructionCellLabel?.textColor = .darkGray
-        cell.instructionCellLabel?.attributedText = finalText.prestyled()
-        
+        cell.instructionCellLabel?.attributedText = makeInstructionText(step: indexPath.row + 1, text: userInstructions[indexPath.row])
         instructionsTV.removeNoDataMassege()
-        instructionsTV.setNoDataMassege(EnterMassege: "To Remove Instruction Swipe Left")
-
-        //test
-//        cell.textLabel?.text = testInstructions[indexPath.row]
+        instructionsTV.setNoDataMassege(EnterMassege: "Swipe left to remove")
         return cell
     }
-    // delete in swipe
-     func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
-        
-        if editingStyle == .delete {
-            userInstructions.remove(at: indexPath.row)
-            tableView.deleteRows(at: [indexPath], with: .fade)
-        }
+
+    func tableView(_ tableView: UITableView, commit editingStyle: UITableViewCell.EditingStyle, forRowAt indexPath: IndexPath) {
+        guard editingStyle == .delete else { return }
+        userInstructions.remove(at: indexPath.row)
+        delegateUserInstruction?.getInstructions(instructions: userInstructions)
+        tableView.deleteRows(at: [indexPath], with: .automatic)
     }
 
-    //MARK: TextField Setup
-    fileprivate func textFieldSetup() {
-        instructionTF.backgroundColor = .white
+    // MARK: - Helpers
+    private func makeInstructionText(step: Int, text: String) -> NSAttributedString {
+        let result = NSMutableAttributedString(
+            string: "\(step). ",
+            attributes: [.foregroundColor: accentColor, .font: UIFont.systemFont(ofSize: 15, weight: .bold)])
+        result.append(NSAttributedString(
+            string: text,
+            attributes: [.foregroundColor: UIColor.appLabel]))
+        return result
+    }
+
+    private func textFieldSetup() {
         instructionTF.borderStyle = .roundedRect
-        instructionTF.attributedPlaceholder = NSAttributedString(string: "Enter instruction for your recipe...", attributes: [NSAttributedString.Key.foregroundColor : UIColor.darkGray])
+        instructionTF.attributedPlaceholder = NSAttributedString(
+            string: "Enter instruction…",
+            attributes: [.foregroundColor: UIColor.placeholderText])
     }
 }
-

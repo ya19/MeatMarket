@@ -7,44 +7,63 @@ import UIKit
 import SDWebImage
 import Firebase
 
-struct  HelperFuncs {
-    
-    //MARK: Show Toast
-    static func showToast(message : String, view: UIView) {
-        let toastLabel = UILabel(frame: CGRect(x: view.frame.size.width/2 - 150 , y: view.frame.size.height-100, width: 300 , height: 60))
-        toastLabel.backgroundColor = UIColor.black.withAlphaComponent(0.8)
-        toastLabel.numberOfLines = 0
-        toastLabel.textColor = UIColor.white
-        toastLabel.textAlignment = .center;
-        toastLabel.font = UIFont(name: "Montserrat-Light", size: 12.0)
-        toastLabel.text = message
-        toastLabel.alpha = 1.0
-        toastLabel.layer.cornerRadius = 10;
-        toastLabel.clipsToBounds  =  true
-        view.addSubview(toastLabel)
-        UIView.animate(withDuration: 4.0, delay: 0.2, options: .curveEaseOut, animations: {
-            toastLabel.alpha = 0.0
-        }, completion: {(isCompleted) in
-            toastLabel.removeFromSuperview()
+struct HelperFuncs {
+
+    // MARK: - Toast
+
+    static func showToast(message: String, view: UIView) {
+        let padding: CGFloat = 16
+        let maxWidth = min(view.frame.width - 48, 340)
+
+        let label = UILabel()
+        label.text = message
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        label.textColor = .white
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.82)
+        label.layer.cornerRadius = 12
+        label.clipsToBounds = true
+
+        let size = label.sizeThatFits(CGSize(width: maxWidth - padding * 2, height: .greatestFiniteMagnitude))
+        let labelWidth = min(size.width + padding * 2, maxWidth)
+        let labelHeight = size.height + padding
+        let posX = (view.frame.width - labelWidth) / 2
+        let posY = view.frame.height - labelHeight - 90
+
+        label.frame = CGRect(x: posX, y: posY, width: labelWidth, height: labelHeight)
+        label.alpha = 0
+
+        view.addSubview(label)
+
+        UIView.animate(withDuration: 0.3, animations: {
+            label.alpha = 1
+        }, completion: { _ in
+            UIView.animate(withDuration: 0.4, delay: 2.6, options: .curveEaseOut, animations: {
+                label.alpha = 0
+            }, completion: { _ in
+                label.removeFromSuperview()
+            })
         })
     }
 
-    //MARK: Data Funcs
-    static func getData(from url: URL, completion: @escaping (Data?, URLResponse?, Error?)->()){
+    // MARK: - Data
+
+    static func getData(from url: URL, completion: @escaping (Data?, URLResponse?, Error?) -> Void) {
         URLSession.shared.dataTask(with: url, completionHandler: completion).resume()
     }
-    
+
     static func getReadableDate(timeStamp: Double) -> String? {
         let date = Date(timeIntervalSince1970: timeStamp)
         let dateFormatter = DateFormatter()
-        
+
         if Calendar.current.isDateInTomorrow(date) {
             return "Tomorrow"
         } else if Calendar.current.isDateInYesterday(date) {
             return "Yesterday"
         } else if dateFallsInCurrentWeek(date: date) {
             if Calendar.current.isDateInToday(date) {
-                dateFormatter.dateFormat = "dd.MM.yyyy HH:MM "
+                dateFormatter.dateFormat = "dd.MM.yyyy HH:mm"
                 return dateFormatter.string(from: date)
             } else {
                 dateFormatter.dateFormat = "EEEE"
@@ -55,39 +74,30 @@ struct  HelperFuncs {
             return dateFormatter.string(from: date)
         }
     }
-    //MARK: Calculate Recipe Rating
-    static func calculateRecipeRating(ratingsData: DataSnapshot)->Double{
-        var ratingsAvg = 0.0
-        if let ratingsData = ratingsData.value as? [String:Any]{
 
-            for userRatingId in ratingsData.keys{
-                ratingsAvg = ratingsAvg + (ratingsData[userRatingId] as! Double)
-            }
-             ratingsAvg = ratingsAvg / Double(ratingsData.keys.count)
-            return ratingsAvg 
-        }else{
-            //                        print("Couldn't! find ratings for recipe id: \(recipeId) set the rate to 1 (default)")
-            ratingsAvg = 1.0
-            return ratingsAvg
+    // MARK: - Rating
+
+    static func calculateRecipeRating(ratingsData: DataSnapshot) -> Double {
+        guard let ratingsDict = ratingsData.value as? [String: Any], !ratingsDict.isEmpty else {
+            return 1.0
         }
+        let total = ratingsDict.values.compactMap { $0 as? Double }.reduce(0, +)
+        return total / Double(ratingsDict.count)
     }
-    
+
+    // MARK: - Formatting
+
+    static func formatMinutes(_ minutes: Int) -> String {
+        if minutes >= 60 {
+            let h = minutes / 60
+            let m = minutes % 60
+            return m == 0 ? "\(h)h" : "\(h)h \(m)m"
+        }
+        return "\(minutes) min"
+    }
+
     static func dateFallsInCurrentWeek(date: Date) -> Bool {
-        let currentWeek = Calendar.current.component(Calendar.Component.weekOfYear, from: Date())
-        let datesWeek = Calendar.current.component(Calendar.Component.weekOfYear, from: date)
-        return (currentWeek == datesWeek)
+        let cal = Calendar.current
+        return cal.component(.weekOfYear, from: date) == cal.component(.weekOfYear, from: Date())
     }
-    
-//    static func visualRecipeTime(time:String){
-//        guard let time = Int(time) else {return}
-//        
-//        if time < 60{
-//            print(time)
-//        }
-//    }
-    
 }
-
-
-
-
